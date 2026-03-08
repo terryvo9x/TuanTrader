@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg-primary: #ffffff;
+  --color-bg-secondary: #f8f9fb;
+  --color-border: #e0e3eb;
+  --color-border-subtle: rgba(0, 0, 0, 0.05);
+  --color-text-primary: #131722;
+  --color-text-secondary: #787b86;
+  --color-bull: #089981;
+  --color-bear: #f23645;
+  --color-accent: #2962ff;
+}
+
+@layer base {
+  body {
+    @apply bg-bg-primary text-text-primary font-sans overflow-hidden antialiased;
+  }
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  @apply bg-transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-[#d1d4dc] rounded-full hover:bg-[#b2b5be];
+}
+
+.tv-button {
+  @apply flex items-center justify-center p-1 rounded-md border border-transparent hover:bg-black/[0.03] transition-all duration-150 text-text-primary opacity-80 hover:opacity-100 active:scale-95;
+}
+
+.tv-button-active {
+  @apply bg-accent text-white opacity-100 shadow-sm border-accent;
+}
+
+.tv-panel-header {
+  @apply h-8 px-3 flex items-center justify-between border-b border-border bg-bg-secondary text-[10px] font-bold uppercase tracking-wider text-text-secondary;
+}
+
+.tv-card {
+  @apply bg-bg-secondary border border-border rounded-lg shadow-lg overflow-hidden;
+}
