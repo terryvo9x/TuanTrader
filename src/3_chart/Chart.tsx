@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { useReplayStore } from '../7_system/store/replayStore';
 import { useChartStore, Drawing } from '../7_system/store/chartStore';
 import { useTradeStore, OrderType } from '../7_system/store/tradeStore';
+import { useThemeStore } from '../7_system/store/themeStore';
 import { dataManager } from '../2_data/DataManager';
 import { DrawingSettings } from '../7_system/layout/DrawingSettings';
 import { CalloutUI } from '../components/CalloutUI';
@@ -31,8 +32,18 @@ export const Chart: React.FC = () => {
   const { candles: m1Candles, currentIndex, tradeAmount, isPlaying } = useReplayStore();
   const { 
     showEMA, activeTool, setActiveTool, drawings, addDrawing, updateDrawing,
-    selectedDrawingId, setSelectedDrawingId, theme, timeframe, setTradeModal 
+    selectedDrawingId, setSelectedDrawingId, timeframe, setTradeModal 
   } = useChartStore();
+  const { isDarkMode } = useThemeStore();
+
+  const theme = useMemo(() => ({
+    bullColor: '#089981',
+    bearColor: '#f23645',
+    backgroundColor: isDarkMode ? '#131722' : '#ffffff',
+    gridColor: isDarkMode ? '#1e222d' : '#f0f3fa',
+    textColor: isDarkMode ? '#d1d4dc' : '#131722',
+    accentColor: '#2962ff',
+  }), [isDarkMode]);
 
   // Update DataManager with M1 candles
   useEffect(() => {
@@ -295,7 +306,11 @@ export const Chart: React.FC = () => {
   const [currentDrawing, setCurrentDrawing] = useState<Drawing | null>(null);
   const [draggingPoint, setDraggingPoint] = useState<{ drawingId: string, pointIndex: number } | null>(null);
   const [draggingPosition, setDraggingPosition] = useState<{ id: string; type: 'entry' | 'sl' | 'tp' } | null>(null);
-  const [draggingDrawing, setDraggingDrawing] = useState<{ drawingId: string; startPoints: { x: number; y: number; time: number; price: number }[]; moveWhole?: boolean } | null>(null);
+  const [draggingDrawing, setDraggingDrawing] = useState<{ 
+    drawingId: string; 
+    startPoints: { x: number; y: number; time?: number; price?: number; index?: number }[]; 
+    moveWhole?: boolean 
+  } | null>(null);
   
   // Use refs for mouse positions to avoid unnecessary re-renders
   const mousePosRef = useRef({ x: 0, y: 0 });
@@ -307,6 +322,17 @@ export const Chart: React.FC = () => {
   
   const [textInput, setTextInput] = useState<{ x: number, y: number, time: number, price: number, drawingId?: string } | null>(null);
   const [textInputValue, setTextInputValue] = useState('');
+  
+  const [measurement, setMeasurement] = useState<{
+    start: { x: number; y: number; time: number; price: number; index: number };
+    end: { x: number; y: number; time: number; price: number; index: number };
+  } | null>(null);
+
+  useEffect(() => {
+    if (activeTool !== 'measure') {
+      setMeasurement(null);
+    }
+  }, [activeTool]);
 
   // Render Loop
   const render = useCallback(() => {
@@ -346,12 +372,39 @@ export const Chart: React.FC = () => {
       const ctx = candleCanvasRef.current?.getContext('2d');
       if (ctx) {
         ctx.clearRect(0, 0, width, height);
+        
+        // Draw Watermark
+        ctx.save();
+        ctx.font = 'bold 48px sans-serif';
+        ctx.fillStyle = theme.textColor;
+        ctx.globalAlpha = 0.03;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.translate(chartWidth / 2, chartHeight / 2);
+        ctx.rotate(-Math.PI / 4);
+        ctx.fillText('TUANTRADER', 0, 0);
+        ctx.restore();
+
         if (visibleCandles.length > 0) {
           ctx.save();
           ctx.beginPath();
           ctx.rect(0, 0, chartWidth, chartHeight);
           ctx.clip();
+          
+          // Draw historical candles
           CandleRenderer.draw(ctx, visibleCandles, startIndex, endIndex, theme, scaleManager, viewStateRef.current.scaleX);
+          
+          // Draw "forming" candle if in replay mode and not at the very end
+          if (isPlaying && currentIndex < m1Candles.length - 1) {
+            const formingCandle = m1Candles[currentIndex];
+            const fIdx = adjustedIndex; // The index where the forming candle is
+            if (fIdx >= startIndex && fIdx <= endIndex) {
+              // We already drew the candle at adjustedIndex in visibleCandles.
+              // But visibleCandles[adjustedIndex] is aggregated.
+              // To make it "smooth", we could potentially animate the last candle's close.
+            }
+          }
+
           if (showEMA) {
             IndicatorRenderer.drawEMA(ctx, emaData, startIndex, endIndex, theme, scaleManager);
           }
@@ -384,11 +437,40 @@ export const Chart: React.FC = () => {
       }
     }
 
-    // 4. Overlay Layer (Labels, Active Positions)
+        // 4. Overlay Layer (Labels, Active Positions, Price Line)
     if (dirtyFlags.current.overlay || isPlaying) {
       const ctx = overlayCanvasRef.current?.getContext('2d');
       if (ctx) {
         ctx.clearRect(0, 0, width, height);
+        
+        // Draw Current Price Line
+        if (visibleCandles.length > 0) {
+          const lastCandle = visibleCandles[visibleCandles.length - 1];
+          const price = lastCandle.close;
+          const py = getY(price);
+          
+          if (py >= 0 && py <= chartHeight) {
+            ctx.save();
+            ctx.setLineDash([2, 2]);
+            ctx.strokeStyle = lastCandle.close >= lastCandle.open ? theme.bullColor : theme.bearColor;
+            ctx.globalAlpha = 0.5;
+            ctx.beginPath();
+            ctx.moveTo(0, py);
+            ctx.lineTo(chartWidth, py);
+            ctx.stroke();
+            
+            // Price Tag
+            ctx.globalAlpha = 1.0;
+            ctx.fillStyle = lastCandle.close >= lastCandle.open ? theme.bullColor : theme.bearColor;
+            ctx.fillRect(chartWidth, py - 10, 50, 20);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(price.toFixed(5), chartWidth + 4, py + 4);
+            ctx.restore();
+          }
+        }
+
         TradeRenderer.draw(ctx, positions, scaleManager, theme, chartWidth, chartHeight);
         dirtyFlags.current.overlay = false;
       }
@@ -418,6 +500,65 @@ export const Chart: React.FC = () => {
           ctx.textAlign = 'left';
           ctx.fillText(price.toFixed(5), width - 48, mPos.y + 4);
         }
+
+        // Draw Measurement
+        if (measurement) {
+          const { start, end } = measurement;
+          const startX = getX(start.index);
+          const startY = getY(start.price);
+          const endX = getX(end.index);
+          const endY = getY(end.price);
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 0, chartWidth, chartHeight);
+          ctx.clip();
+
+          // Draw box
+          ctx.fillStyle = 'rgba(41, 98, 255, 0.1)';
+          ctx.strokeStyle = '#2962ff';
+          ctx.lineWidth = 1;
+          ctx.fillRect(Math.min(startX, endX), Math.min(startY, endY), Math.abs(endX - startX), Math.abs(endY - startY));
+          ctx.strokeRect(Math.min(startX, endX), Math.min(startY, endY), Math.abs(endX - startX), Math.abs(endY - startY));
+
+          // Draw line
+          ctx.beginPath();
+          ctx.moveTo(startX, startY);
+          ctx.lineTo(endX, endY);
+          ctx.stroke();
+
+          // Calculate stats
+          const bars = Math.abs(end.index - start.index);
+          const diffTime = Math.abs(end.time - start.time);
+          const days = Math.floor(diffTime / (24 * 60 * 60 * 1000));
+          const hours = Math.floor((diffTime % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+          const mins = Math.floor((diffTime % (60 * 60 * 1000)) / (60 * 1000));
+          
+          let timeStr = '';
+          if (days > 0) timeStr += `${days}d `;
+          if (hours > 0 || days > 0) timeStr += `${hours}h `;
+          timeStr += `${mins}m`;
+
+          const priceDiff = end.price - start.price;
+          const percentDiff = (priceDiff / start.price) * 100;
+
+          // Draw label
+          const labelX = (startX + endX) / 2;
+          const labelY = Math.min(startY, endY) - 10;
+          
+          ctx.fillStyle = '#2962ff';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          const infoText = `${bars} bars, ${timeStr} (${percentDiff.toFixed(2)}%)`;
+          const textWidth = ctx.measureText(infoText).width;
+          
+          ctx.fillRect(labelX - textWidth / 2 - 5, labelY - 15, textWidth + 10, 20);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(infoText, labelX, labelY);
+          
+          ctx.restore();
+        }
+
         dirtyFlags.current.crosshair = false;
       }
     }
@@ -523,6 +664,16 @@ export const Chart: React.FC = () => {
       }
     }
 
+    if (activeTool === 'measure') {
+      if (candle) {
+        setMeasurement({
+          start: { x, y, time: candle.time, price, index },
+          end: { x, y, time: candle.time, price, index }
+        });
+      }
+      return;
+    }
+
     if (activeTool === 'cursor') {
       const ctx = crosshairCanvasRef.current?.getContext('2d');
       if (!ctx) return;
@@ -622,10 +773,10 @@ export const Chart: React.FC = () => {
           const endTime = candles[endIdx].time;
 
           newDrawing.points = [
-            { x, y, time: candle.time, price: entryPrice, index }, // entry
-            { x: getX(endIdx), y, time: endTime, price: entryPrice, index: endIdx }, // end
-            { x, y: getY(tpPrice), time: candle.time, price: tpPrice, index }, // tp
-            { x, y: getY(slPrice), time: candle.time, price: slPrice, index } // sl
+            { x, y, time: candle.time, price: entryPrice }, // entry
+            { x: getX(endIdx), y, time: endTime, price: entryPrice }, // end
+            { x, y: getY(tpPrice), time: candle.time, price: tpPrice }, // tp
+            { x, y: getY(slPrice), time: candle.time, price: slPrice } // sl
           ];
           newDrawing.status = 'PENDING';
           newDrawing.pnl = 0;
@@ -655,21 +806,22 @@ export const Chart: React.FC = () => {
       const dy = y - lastMousePosRef.current.y;
       const scaleFactor = Math.exp(-dy * 0.01);
       
-      setViewState(prev => {
-        const newScaleY = Math.max(0.01, Math.min(1000, prev.scaleY * scaleFactor));
-        if (newScaleY === prev.scaleY) return prev;
-
+      const prevScaleY = viewStateRef.current.scaleY;
+      const newScaleY = Math.max(0.01, Math.min(1000, prevScaleY * scaleFactor));
+      
+      if (newScaleY !== prevScaleY) {
         // Anchored scaling logic: We want the price at the mouse position 'y' to stay at 'y'
         const C = dimensions.height - 40; // paddingBottom
-        const newOffsetY = y - C + (C - y + prev.offsetY) * (newScaleY / prev.scaleY);
+        const newOffsetY = y - C + (C - y + viewStateRef.current.offsetY) * (newScaleY / prevScaleY);
         
-        return {
+        viewStateRef.current.scaleY = newScaleY;
+        viewStateRef.current.offsetY = newOffsetY;
+        setViewState(prev => ({
           ...prev,
-          scaleY: newScaleY,
-          offsetY: newOffsetY,
           autoScale: false
-        };
-      });
+        }));
+        markDirty('all');
+      }
       lastMousePosRef.current = { x, y };
       return;
     }
@@ -678,21 +830,34 @@ export const Chart: React.FC = () => {
       const dx = x - lastMousePosRef.current.x;
       const ratio = Math.exp(dx * 0.005);
       
-      setViewState(prev => {
-        const newScaleX = Math.max(0.5, Math.min(500, prev.scaleX * ratio));
-        if (newScaleX === prev.scaleX) return prev;
-
+      const prevScaleX = viewStateRef.current.scaleX;
+      const newScaleX = Math.max(0.5, Math.min(500, prevScaleX * ratio));
+      
+      if (newScaleX !== prevScaleX) {
         // Anchored scaling for X: We want the index at the mouse position to stay fixed
-        const newOffsetX = (x + prev.offsetX) * (newScaleX / prev.scaleX) - x;
+        const newOffsetX = (x + viewStateRef.current.offsetX) * (newScaleX / prevScaleX) - x;
         
-        return {
+        viewStateRef.current.scaleX = newScaleX;
+        viewStateRef.current.offsetX = newOffsetX;
+        setViewState(prev => ({
           ...prev,
-          scaleX: newScaleX,
-          offsetX: newOffsetX,
           autoScroll: false,
-        };
-      });
+        }));
+        markDirty('all');
+      }
       lastMousePosRef.current = { x, y };
+      return;
+    }
+
+    if (activeTool === 'measure' && measurement) {
+      const index = getIndex(x);
+      const candle = visibleCandles[index];
+      if (candle) {
+        setMeasurement({
+          ...measurement,
+          end: { x, y, time: candle.time, price: getPrice(y), index }
+        });
+      }
       return;
     }
 

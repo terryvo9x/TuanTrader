@@ -2,17 +2,19 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useReplayStore } from '../store/replayStore';
 import { useChartStore } from '../store/chartStore';
 import { useTradeStore } from '../store/tradeStore';
-import { Play, Pause, SkipForward, Upload, Database, Settings, Layers, Zap, X, Camera } from 'lucide-react';
+import { Play, Pause, SkipForward, Upload, Database, Settings, Layers, Zap, X, Camera, Sun, Moon } from 'lucide-react';
 import { parseMT5CSV } from '../../2_data/csvParser';
 import { Candle } from '../../2_data/timeSeries';
 import { SettingsModal } from './SettingsModal';
 import { IndicatorModal } from './IndicatorModal';
 import { TradeModal } from './TradeModal';
+import { useThemeStore } from '../store/themeStore';
 
 export const TopBar: React.FC = () => {
   const { isPlaying, setIsPlaying, nextStep, setCandles, speed, setSpeed, tradeAmount, setTradeAmount, candles, currentIndex } = useReplayStore();
   const { timeframe, setTimeframe, showEMA, setShowEMA, selectedDrawingId, drawings, setTradeModal } = useChartStore();
   const { openPosition } = useTradeStore();
+  const { isDarkMode, toggleTheme } = useThemeStore();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isIndicatorsOpen, setIsIndicatorsOpen] = useState(false);
   const [isQuickTradeOpen, setIsQuickTradeOpen] = useState(false);
@@ -114,16 +116,16 @@ export const TopBar: React.FC = () => {
   };
 
   return (
-    <div className="h-[34px] border-b border-border bg-bg-primary flex items-center px-3 justify-between select-none relative">
+    <div className="h-[38px] border-b border-border bg-bg-primary/80 backdrop-blur-md flex items-center px-3 justify-between select-none relative z-[60]">
       <div className="flex items-center gap-1">
-        <div className="flex items-center gap-2 mr-6">
-          <div className="w-5 h-5 bg-accent rounded flex items-center justify-center text-white font-bold text-[10px]">TR</div>
-          <span className="font-bold text-xs text-text-primary hidden lg:block tracking-tight">TradeReplay</span>
+        <div className="flex items-center gap-2 mr-6 group cursor-pointer">
+          <div className="w-6 h-6 bg-accent rounded-lg flex items-center justify-center text-white font-black text-[11px] shadow-lg shadow-accent/20 group-hover:scale-110 transition-transform">TR</div>
+          <span className="font-bold text-xs text-text-primary hidden lg:block tracking-tight group-hover:text-accent transition-colors">TradeReplay</span>
         </div>
         
-        <div className="flex items-center px-2 py-0.5 hover:bg-bg-secondary rounded cursor-pointer gap-2 group transition-colors">
+        <div className="flex items-center px-2 py-1 hover:bg-bg-secondary rounded-md cursor-pointer gap-2 group transition-all">
           <span className="text-sm font-black text-text-primary group-hover:text-accent tracking-tighter">EURUSD</span>
-          <span className="text-[10px] font-bold text-text-secondary opacity-60">{timeframe}</span>
+          <span className="text-[10px] font-bold text-text-secondary opacity-60 bg-bg-secondary px-1.5 rounded uppercase">{timeframe}</span>
         </div>
 
         <div className="h-4 w-px bg-border mx-2" />
@@ -133,10 +135,10 @@ export const TopBar: React.FC = () => {
             <button 
               key={tf}
               onClick={() => setTimeframe(tf)}
-              className={`h-6 px-2 text-[10px] font-bold rounded transition-all ${
+              className={`h-7 px-2.5 text-[10px] font-bold rounded-md transition-all ${
                 timeframe === tf 
-                  ? 'bg-accent text-white opacity-100' 
-                  : 'text-text-primary opacity-60 hover:opacity-100 hover:bg-black/[0.05]'
+                  ? 'bg-accent text-white shadow-lg shadow-accent/20' 
+                  : 'text-text-secondary hover:text-text-primary hover:bg-bg-secondary'
               }`}
             >
               {tf}
@@ -148,84 +150,90 @@ export const TopBar: React.FC = () => {
 
         <button 
           onClick={() => setIsIndicatorsOpen(true)}
-          className={`tv-button h-7 px-2 text-[11px] gap-1.5 ${showEMA ? 'opacity-100 bg-black/[0.05] border-border-subtle' : ''}`}
+          className={`tv-button h-7 px-2.5 text-[11px] gap-2 rounded-md transition-all ${showEMA ? 'bg-accent/10 text-accent border border-accent/20' : 'hover:bg-bg-secondary'}`}
           title="Indicators"
         >
           <Layers size={14} />
-          <span className="hidden sm:block font-semibold">Indicators</span>
+          <span className="hidden sm:block font-bold uppercase tracking-wider text-[9px]">Indicators</span>
         </button>
 
         <button 
           onClick={handleQuickTradeClick}
-          className={`tv-button h-7 px-2 text-[11px] gap-1.5 ml-1 ${isQuickTradeOpen ? 'opacity-100 bg-black/[0.05] border-border-subtle' : ''}`}
+          className={`tv-button h-7 px-2.5 text-[11px] gap-2 rounded-md transition-all ml-1 ${isQuickTradeOpen ? 'bg-accent/10 text-accent border border-accent/20' : 'hover:bg-bg-secondary'}`}
           title="Quick Trade"
         >
           <Zap size={14} />
-          <span className="hidden sm:block font-semibold">QuickTrade</span>
+          <span className="hidden sm:block font-bold uppercase tracking-wider text-[9px]">QuickTrade</span>
         </button>
 
         {isQuickTradeOpen && (
-          <div className="absolute top-[42px] left-[500px] w-64 bg-bg-primary border border-border rounded-lg shadow-2xl z-[100] p-4 flex flex-col gap-4 animate-in fade-in slide-in-from-top-2">
+          <div className={`absolute top-[44px] left-[500px] w-64 ${isDarkMode ? 'glass-dark' : 'bg-white border border-border shadow-2xl'} rounded-xl z-[100] p-5 flex flex-col gap-5 animate-in fade-in zoom-in-95 slide-in-from-top-4 duration-200`}>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-text-primary uppercase tracking-wider">Quick Trade</span>
-              <button onClick={() => setIsQuickTradeOpen(false)} className="text-text-secondary hover:text-text-primary">
-                <X size={14} />
+              <span className="text-[10px] font-black text-text-primary uppercase tracking-widest flex items-center gap-2">
+                <div className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+                Quick Trade
+              </span>
+              <button onClick={() => setIsQuickTradeOpen(false)} className="text-text-secondary hover:text-text-primary transition-colors">
+                <X size={16} />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-3">
               <button 
                 onClick={() => handleQuickTrade('BUY')}
-                className="bg-bull hover:bg-bull/90 text-white font-bold py-2 rounded text-xs uppercase transition-all active:scale-95"
+                className="bg-bull hover:bg-bull/90 text-white font-black py-2.5 rounded-lg text-[10px] uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-bull/20"
               >
                 Buy
               </button>
               <button 
                 onClick={() => handleQuickTrade('SELL')}
-                className="bg-bear hover:bg-bear/90 text-white font-bold py-2 rounded text-xs uppercase transition-all active:scale-95"
+                className="bg-bear hover:bg-bear/90 text-white font-black py-2.5 rounded-lg text-[10px] uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-bear/20"
               >
                 Sell
               </button>
             </div>
 
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <label className="text-[10px] font-bold text-text-secondary uppercase">Risk $</label>
-                <input 
-                  type="number" 
-                  value={quickTradeData.risk}
-                  onChange={(e) => setQuickTradeData(prev => ({ ...prev, risk: Number(e.target.value) }))}
-                  className="bg-bg-secondary border border-border rounded px-2 py-1 text-[11px] w-24 outline-none text-text-primary font-mono"
-                />
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between group">
+                <label className="text-[9px] font-black text-text-secondary uppercase tracking-widest group-hover:text-text-primary transition-colors">Risk Amount</label>
+                <div className="relative">
+                  <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-text-secondary font-mono">$</span>
+                  <input 
+                    type="number" 
+                    value={quickTradeData.risk}
+                    onChange={(e) => setQuickTradeData(prev => ({ ...prev, risk: Number(e.target.value) }))}
+                    className="bg-white/5 border border-white/10 rounded-lg pl-5 pr-2 py-1.5 text-[11px] w-28 outline-none text-text-primary font-mono focus:border-accent/50 transition-all"
+                  />
+                </div>
               </div>
-              <div className="flex items-center justify-between">
-                <label className="text-[10px] font-bold text-text-secondary uppercase">Entry</label>
+              <div className="flex items-center justify-between group">
+                <label className="text-[9px] font-black text-text-secondary uppercase tracking-widest group-hover:text-text-primary transition-colors">Entry Price</label>
                 <input 
                   type="number" 
                   step="0.00001"
                   value={quickTradeData.entry}
                   onChange={(e) => setQuickTradeData(prev => ({ ...prev, entry: Number(e.target.value) }))}
-                  className="bg-bg-secondary border border-border rounded px-2 py-1 text-[11px] w-24 outline-none text-text-primary font-mono"
+                  className="bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-[11px] w-28 outline-none text-text-primary font-mono focus:border-accent/50 transition-all"
                 />
               </div>
-              <div className="flex items-center justify-between">
-                <label className="text-[10px] font-bold text-text-secondary uppercase">SL</label>
+              <div className="flex items-center justify-between group">
+                <label className="text-[9px] font-black text-text-secondary uppercase tracking-widest group-hover:text-text-primary transition-colors">Stop Loss</label>
                 <input 
                   type="number" 
                   step="0.00001"
                   value={quickTradeData.sl}
                   onChange={(e) => setQuickTradeData(prev => ({ ...prev, sl: Number(e.target.value) }))}
-                  className="bg-bg-secondary border border-border rounded px-2 py-1 text-[11px] w-24 outline-none text-text-primary font-mono"
+                  className="bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-[11px] w-28 outline-none text-bear/80 font-mono focus:border-bear/50 transition-all"
                 />
               </div>
-              <div className="flex items-center justify-between">
-                <label className="text-[10px] font-bold text-text-secondary uppercase">TP</label>
+              <div className="flex items-center justify-between group">
+                <label className="text-[9px] font-black text-text-secondary uppercase tracking-widest group-hover:text-text-primary transition-colors">Take Profit</label>
                 <input 
                   type="number" 
                   step="0.00001"
                   value={quickTradeData.tp}
                   onChange={(e) => setQuickTradeData(prev => ({ ...prev, tp: Number(e.target.value) }))}
-                  className="bg-bg-secondary border border-border rounded px-2 py-1 text-[11px] w-24 outline-none text-text-primary font-mono"
+                  className="bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-[11px] w-28 outline-none text-bull/80 font-mono focus:border-bull/50 transition-all"
                 />
               </div>
             </div>
@@ -234,18 +242,26 @@ export const TopBar: React.FC = () => {
       </div>
 
       <div className="flex items-center gap-2">
-        <label className="tv-button h-7 px-2 text-[11px] gap-1.5 cursor-pointer">
+        <button 
+          onClick={toggleTheme}
+          className="tv-button h-7 px-2.5 text-[11px] hover:bg-bg-secondary rounded-md transition-all"
+          title={isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+        >
+          {isDarkMode ? <Sun size={14} /> : <Moon size={14} />}
+        </button>
+
+        <label className="tv-button h-7 px-2.5 text-[11px] gap-2 cursor-pointer hover:bg-bg-secondary rounded-md transition-all">
           <Upload size={14} />
           <input type="file" accept=".csv" className="hidden" onChange={handleFileUpload} />
         </label>
         
-        <button onClick={handleMockData} className="tv-button h-7 px-2 text-[11px] gap-1.5">
+        <button onClick={handleMockData} className="tv-button h-7 px-2.5 text-[11px] gap-2 hover:bg-bg-secondary rounded-md transition-all">
           <Database size={14} />
         </button>
 
         <button 
           onClick={() => window.dispatchEvent(new CustomEvent('trigger-screenshot'))}
-          className="tv-button h-7 px-2 text-[11px]"
+          className="tv-button h-7 px-2.5 text-[11px] hover:bg-bg-secondary rounded-md transition-all"
           title="Take Screenshot"
         >
           <Camera size={14} />
@@ -253,16 +269,16 @@ export const TopBar: React.FC = () => {
 
         <button 
           onClick={() => setIsSettingsOpen(true)}
-          className="tv-button h-7 px-2 text-[11px]"
+          className="tv-button h-7 px-2.5 text-[11px] hover:bg-bg-secondary rounded-md transition-all"
         >
           <Settings size={14} />
         </button>
 
         <div className="h-4 w-px bg-border mx-1" />
 
-        <div className="flex items-center gap-1.5 px-1">
-          <div className={`w-1.5 h-1.5 rounded-full ${isPlaying ? 'bg-bull animate-pulse' : 'bg-yellow-500'}`} />
-          <span className="text-[9px] font-bold uppercase tracking-widest text-text-secondary hidden sm:block">
+        <div className="flex items-center gap-2 px-2 py-1 bg-bg-secondary rounded-full border border-border">
+          <div className={`w-1.5 h-1.5 rounded-full ${isPlaying ? 'bg-bull shadow-[0_0_8px_rgba(8,153,129,0.5)] animate-pulse' : 'bg-yellow-500 shadow-[0_0_8px_rgba(234,179,8,0.5)]'}`} />
+          <span className="text-[9px] font-black uppercase tracking-widest text-text-secondary hidden sm:block">
             {isPlaying ? "Live" : "Paused"}
           </span>
         </div>

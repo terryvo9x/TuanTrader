@@ -9,10 +9,20 @@ import { ReplayBar } from './7_system/layout/ReplayBar';
 import { useReplayStore } from './7_system/store/replayStore';
 import { useChartStore } from './7_system/store/chartStore';
 import { useTradeStore } from './7_system/store/tradeStore';
+import { useThemeStore } from './7_system/store/themeStore';
 
 export default function App() {
   const { isPlaying, nextStep, speed, candles, currentIndex } = useReplayStore();
   const { timeframe } = useChartStore();
+  const { isDarkMode } = useThemeStore();
+
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [isDarkMode]);
 
   const getMultiplier = (tf: string): number => {
     switch (tf) {
@@ -31,17 +41,73 @@ export default function App() {
   const multiplier = getMultiplier(timeframe);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (isPlaying) {
-      interval = setInterval(() => {
-        nextStep(multiplier);
-      }, 1000 / (speed * 2)); // Faster speed scaling
-    }
-    return () => clearInterval(interval);
+    let frameId: number;
+    let lastTime = 0;
+    
+    const loop = (time: number) => {
+      if (isPlaying) {
+        const delta = time - lastTime;
+        const interval = 1000 / (speed * 2);
+        
+        if (delta >= interval) {
+          nextStep(multiplier);
+          lastTime = time;
+        }
+      }
+      frameId = requestAnimationFrame(loop);
+    };
+    
+    frameId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frameId);
   }, [isPlaying, nextStep, speed, multiplier]);
 
+  // Hotkeys
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      
+      switch (e.code) {
+        case 'Space':
+          e.preventDefault();
+          useReplayStore.getState().setIsPlaying(!useReplayStore.getState().isPlaying);
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          useReplayStore.getState().nextStep(multiplier);
+          break;
+        case 'KeyB':
+          // Quick Buy at current price
+          const currentCandle = useReplayStore.getState().candles[useReplayStore.getState().currentIndex];
+          if (currentCandle) {
+            useTradeStore.getState().openPosition({
+              type: 'BUY',
+              entryPrice: currentCandle.close,
+              entryTime: currentCandle.time,
+              size: useReplayStore.getState().tradeAmount
+            });
+          }
+          break;
+        case 'KeyS':
+          // Quick Sell at current price
+          const currentCandleS = useReplayStore.getState().candles[useReplayStore.getState().currentIndex];
+          if (currentCandleS) {
+            useTradeStore.getState().openPosition({
+              type: 'SELL',
+              entryPrice: currentCandleS.close,
+              entryTime: currentCandleS.time,
+              size: useReplayStore.getState().tradeAmount
+            });
+          }
+          break;
+      }
+    };
+    
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [multiplier]);
+
   return (
-    <div className="flex flex-col h-screen bg-[#131722] text-[#d1d4dc] overflow-hidden font-sans">
+    <div className="flex flex-col h-screen bg-bg-primary text-text-primary overflow-hidden font-sans">
       <TopBar />
       <div className="flex flex-1 overflow-hidden">
         <LeftToolbar />
@@ -50,18 +116,18 @@ export default function App() {
             <Panel defaultSize={80} minSize={30}>
               <PanelGroup direction="vertical">
                 <Panel defaultSize={75} minSize={20}>
-                  <div className="w-full h-full relative bg-[#131722]">
+                  <div className="w-full h-full relative bg-bg-primary">
                     <Chart />
                     <ReplayBar />
                   </div>
                 </Panel>
-                <PanelResizeHandle className="h-0.5 bg-white/5 hover:bg-accent transition-colors cursor-row-resize" />
+                <PanelResizeHandle className="h-0.5 bg-border hover:bg-accent transition-colors cursor-row-resize" />
                 <Panel defaultSize={25} minSize={5}>
                   <BottomPanel />
                 </Panel>
               </PanelGroup>
             </Panel>
-            <PanelResizeHandle className="w-0.5 bg-white/5 hover:bg-accent transition-colors cursor-col-resize" />
+            <PanelResizeHandle className="w-0.5 bg-border hover:bg-accent transition-colors cursor-col-resize" />
             <Panel defaultSize={20} minSize={0}>
               <RightPanel />
             </Panel>

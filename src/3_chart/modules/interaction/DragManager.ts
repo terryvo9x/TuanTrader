@@ -8,7 +8,7 @@ export class DragManager {
     drawing: Drawing,
     dx: number,
     dy: number,
-    startPoints: { x: number; y: number; time: number; price: number }[],
+    startPoints: { x: number; y: number; time?: number; price?: number; index?: number }[],
     scale: ScaleManager,
     candles: Candle[],
     timeframe: string,

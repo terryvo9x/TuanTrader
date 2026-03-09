@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type DrawingType = 'cursor' | 'trendline' | 'rectangle' | 'fibonacci' | 'text' | 'long' | 'short' | 'callout' | 'hline';
+export type DrawingType = 'cursor' | 'trendline' | 'rectangle' | 'fibonacci' | 'text' | 'long' | 'short' | 'callout' | 'hline' | 'measure';
 
 export interface Drawing {
   id: string;

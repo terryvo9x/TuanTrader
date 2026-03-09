@@ -1,20 +1,51 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg-primary: #ffffff;
-  --color-bg-secondary: #f8f9fb;
-  --color-border: #e0e3eb;
-  --color-border-subtle: rgba(0, 0, 0, 0.05);
-  --color-text-primary: #131722;
-  --color-text-secondary: #787b86;
+  --color-bg-primary: var(--bg-primary);
+  --color-bg-secondary: var(--bg-secondary);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
   --color-bull: #089981;
   --color-bear: #f23645;
   --color-accent: #2962ff;
+  --color-accent-hover: #1e53e5;
+  --color-neon-bull: #00ffcc;
+  --color-neon-bear: #ff3366;
+}
+
+:root {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f0f3fa;
+  --border: #e0e3eb;
+  --border-subtle: rgba(0, 0, 0, 0.05);
+  --text-primary: #131722;
+  --text-secondary: #787b86;
+}
+
+.dark {
+  --bg-primary: #131722;
+  --bg-secondary: #1e222d;
+  --border: #2a2e39;
+  --border-subtle: rgba(255, 255, 255, 0.05);
+  --text-primary: #d1d4dc;
+  --text-secondary: #787b86;
 }
 
 @layer base {
   body {
-    @apply bg-bg-primary text-text-primary font-sans overflow-hidden antialiased;
+    @apply bg-bg-primary text-text-primary font-sans overflow-hidden antialiased transition-colors duration-200;
+  }
+}
+
+@layer utilities {
+  .glass {
+    @apply bg-bg-secondary/60 backdrop-blur-md border border-white/10;
+  }
+  
+  .glass-dark {
+    @apply bg-black/40 backdrop-blur-lg border border-white/5;
   }
 }
 
