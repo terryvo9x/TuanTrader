@@ -61,7 +61,7 @@ export const Chart: React.FC = () => {
     return Math.floor(currentIndex / ratio);
   }, [currentIndex, m1Candles.length, candles.length]);
 
-  const visibleCandles = useMemo(() => candles.slice(0, adjustedIndex + 1), [candles, adjustedIndex]);
+
 
   // Memoize EMA data
   const emaData = useMemo(() => {
@@ -121,7 +121,7 @@ export const Chart: React.FC = () => {
 
   useEffect(() => {
     markDirty('all');
-  }, [viewState, dimensions, visibleCandles, drawings, selectedDrawingId, theme, showEMA, markDirty, emaData]);
+  }, [viewState, dimensions, candles, adjustedIndex, drawings, selectedDrawingId, theme, showEMA, markDirty, emaData]);
 
   useEffect(() => {
     const chartWidth = dimensions.width - 50;
@@ -194,10 +194,10 @@ export const Chart: React.FC = () => {
     
     const { scaleX, scaleY, offsetX, offsetY } = viewStateRef.current;
     const calcStartIndex = Math.max(0, Math.floor(offsetX / scaleX));
-    const calcEndIndex = Math.min(visibleCandles.length - 1, Math.ceil((chartWidth + offsetX) / scaleX));
+    const calcEndIndex = Math.min(adjustedIndex, Math.ceil((chartWidth + offsetX) / scaleX));
 
     for (let i = calcStartIndex; i <= calcEndIndex; i++) {
-      const c = visibleCandles[i];
+      const c = candles[i];
       if (c && !isNaN(c.low) && !isNaN(c.high)) {
         if (c.low < min) min = c.low;
         if (c.high > max) max = c.high;
@@ -223,17 +223,17 @@ export const Chart: React.FC = () => {
       chartWidth: chartWidth,
       chartHeight: chartHeight
     });
-  }, [dimensions, visibleCandles, viewState.autoScale, viewState.rightIndex]);
+  }, [dimensions, candles, adjustedIndex, viewState.autoScale, viewState.rightIndex]);
 
   const scaleManager = scaleManagerRef.current;
 
   const timeToIndex = useMemo(() => {
     const map = new Map<number, number>();
-    visibleCandles.forEach((c, i) => {
+    candles.forEach((c, i) => {
       map.set(c.time, i);
     });
     return map;
-  }, [visibleCandles]);
+  }, [candles]);
 
   const priceRange = useMemo(() => {
     const min = scaleManager.getPrice(dimensions.height - 20);
@@ -347,7 +347,7 @@ export const Chart: React.FC = () => {
     // Calculate indices for current frame
     const { offsetX, scaleX } = viewStateRef.current;
     const startIndex = ViewportManager.getStartIndex(offsetX, scaleX);
-    const endIndex = ViewportManager.getEndIndex(width, offsetX, scaleX, visibleCandles.length);
+    const endIndex = ViewportManager.getEndIndex(width, offsetX, scaleX, adjustedIndex + 1);
 
     // 1. Background & Grid Layer
     if (dirtyFlags.current.bg) {
@@ -355,8 +355,8 @@ export const Chart: React.FC = () => {
       if (ctx) {
         ctx.fillStyle = theme.backgroundColor;
         ctx.fillRect(0, 0, width, height);
-        if (visibleCandles.length > 0) {
-          GridRenderer.draw(ctx, dimensions, theme, scaleManager, visibleCandles, {
+        if (adjustedIndex >= 0) {
+          GridRenderer.draw(ctx, dimensions, theme, scaleManager, candles.slice(0, adjustedIndex + 1), {
             scaleX: viewStateRef.current.scaleX,
             scaleY: viewStateRef.current.scaleY,
             offsetX: viewStateRef.current.offsetX,
@@ -385,14 +385,14 @@ export const Chart: React.FC = () => {
         ctx.fillText('TUANTRADER', 0, 0);
         ctx.restore();
 
-        if (visibleCandles.length > 0) {
+        if (adjustedIndex >= 0) {
           ctx.save();
           ctx.beginPath();
           ctx.rect(0, 0, chartWidth, chartHeight);
           ctx.clip();
           
           // Draw historical candles
-          CandleRenderer.draw(ctx, visibleCandles, startIndex, endIndex, theme, scaleManager, viewStateRef.current.scaleX);
+          CandleRenderer.draw(ctx, candles, startIndex, endIndex, theme, scaleManager, viewStateRef.current.scaleX);
           
           // Draw "forming" candle if in replay mode and not at the very end
           if (isPlaying && currentIndex < m1Candles.length - 1) {
@@ -444,8 +444,8 @@ export const Chart: React.FC = () => {
         ctx.clearRect(0, 0, width, height);
         
         // Draw Current Price Line
-        if (visibleCandles.length > 0) {
-          const lastCandle = visibleCandles[visibleCandles.length - 1];
+        if (adjustedIndex >= 0) {
+          const lastCandle = candles[adjustedIndex];
           const price = lastCandle.close;
           const py = getY(price);
           
@@ -562,7 +562,7 @@ export const Chart: React.FC = () => {
         dirtyFlags.current.crosshair = false;
       }
     }
-  }, [dimensions, theme, visibleCandles, viewState.autoScale, viewState.rightIndex, showEMA, drawings, currentDrawing, selectedDrawingId, positions, getPrice, emaData, isPlaying, timeToIndex, getY, updateScaleManager]);
+  }, [dimensions, theme, candles, adjustedIndex, viewState.autoScale, viewState.rightIndex, showEMA, drawings, currentDrawing, selectedDrawingId, positions, getPrice, emaData, isPlaying, timeToIndex, getY, updateScaleManager]);
 
   // Optimized render loop
   const renderRef = useRef(render);
@@ -616,7 +616,7 @@ export const Chart: React.FC = () => {
 
     const price = getPrice(y);
     const index = getIndex(x);
-    const candle = visibleCandles[index];
+    const candle = candles[index];
 
     // Check for position line dragging or X button click
     for (const pos of positions) {
@@ -851,7 +851,7 @@ export const Chart: React.FC = () => {
 
     if (activeTool === 'measure' && measurement) {
       const index = getIndex(x);
-      const candle = visibleCandles[index];
+      const candle = candles[index];
       if (candle) {
         setMeasurement({
           ...measurement,

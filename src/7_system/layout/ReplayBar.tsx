@@ -5,14 +5,20 @@ import { useReplayStore } from '../store/replayStore';
 import { useChartStore } from '../store/chartStore';
 
 export const ReplayBar: React.FC = () => {
-  const { isPlaying, setIsPlaying, nextStep, prevStep, speed, setSpeed } = useReplayStore();
-  const { timeframe } = useChartStore();
+  const isPlaying = useReplayStore(state => state.isPlaying);
+  const setIsPlaying = useReplayStore(state => state.setIsPlaying);
+  const nextStep = useReplayStore(state => state.nextStep);
+  const prevStep = useReplayStore(state => state.prevStep);
+  const speed = useReplayStore(state => state.speed);
+  const setSpeed = useReplayStore(state => state.setSpeed);
+  const tradeAmount = useReplayStore(state => state.tradeAmount);
+  const setTradeAmount = useReplayStore(state => state.setTradeAmount);
+
+  const timeframe = useChartStore(state => state.timeframe);
 
   const resetView = () => {
     window.dispatchEvent(new CustomEvent('reset-chart-view'));
   };
-
-  const { tradeAmount, setTradeAmount } = useReplayStore();
 
   const getMultiplier = (tf: string): number => {
     switch (tf) {

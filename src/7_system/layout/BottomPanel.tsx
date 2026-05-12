@@ -5,68 +5,70 @@ import { format } from 'date-fns';
 import { History, FileText, Download, Wallet, TrendingUp } from 'lucide-react';
 import * as ReactWindow from 'react-window';
 
+const HistoryRow = ({ index, style, data }: { index: number, style: React.CSSProperties, data: any }) => {
+  const trade = data.history[index];
+  return (
+    <div style={style} className="flex items-center hover:bg-bg-secondary transition-colors group border-b border-border text-[11px]">
+      <div className="w-20 px-4 py-2 font-mono text-text-secondary group-hover:text-text-primary opacity-60 truncate">{trade.id}</div>
+      <div className="w-20 px-4 py-2">
+        <span className={`font-bold text-[10px] px-1.5 py-0.5 rounded bg-opacity-10 ${trade.type === 'BUY' ? 'text-bull bg-bull' : 'text-bear bg-bear'}`}>
+          {trade.type}
+        </span>
+      </div>
+      <div className="flex-1 px-4 py-2 font-mono font-medium">{trade.entryPrice.toFixed(5)}</div>
+      <div className="flex-1 px-4 py-2 font-mono font-medium">{trade.closePrice?.toFixed(5)}</div>
+      <div className={`w-32 px-4 py-2 font-mono font-bold ${trade.pnl >= 0 ? 'text-bull' : 'text-bear'}`}>
+        {trade.pnl >= 0 ? '+' : ''}{trade.pnl.toFixed(2)}
+      </div>
+      <div className="w-40 px-4 py-2 text-text-secondary font-medium opacity-70">
+        {trade.closeTime ? format(trade.closeTime, 'MMM dd, HH:mm:ss') : '-'}
+      </div>
+    </div>
+  );
+};
+
+const PositionRow = ({ index, style, data }: { index: number, style: React.CSSProperties, data: any }) => {
+  const pos = data.positions[index];
+  return (
+    <div style={style} className="flex items-center hover:bg-bg-secondary transition-colors group border-b border-border text-[11px]">
+      <div className="w-20 px-4 py-2 font-mono text-text-secondary group-hover:text-text-primary opacity-60 truncate">{pos.id}</div>
+      <div className="w-20 px-4 py-2">
+        <span className={`font-bold text-[10px] px-1.5 py-0.5 rounded bg-opacity-10 ${pos.type === 'BUY' ? 'text-bull bg-bull' : 'text-bear bg-bear'}`}>
+          {pos.type}
+        </span>
+      </div>
+      <div className="flex-1 px-4 py-2 font-mono font-medium">{pos.entryPrice.toFixed(5)}</div>
+      <div className="w-24 px-4 py-2 font-mono font-medium">{pos.size.toFixed(2)}</div>
+      <div className={`w-32 px-4 py-2 font-mono font-bold ${pos.pnl >= 0 ? 'text-bull' : 'text-bear'}`}>
+        {pos.pnl >= 0 ? '+' : ''}{pos.pnl.toFixed(2)}
+      </div>
+      <div className="flex-1 px-4 py-2 text-text-secondary font-medium opacity-70">
+        {format(pos.entryTime, 'MMM dd, HH:mm:ss')}
+      </div>
+      <div className="w-24 px-4 py-2 text-right">
+        <button 
+          onClick={() => {
+            const currentCandle = useReplayStore.getState().candles[useReplayStore.getState().currentIndex];
+            if (currentCandle) {
+              useTradeStore.getState().closePosition(pos.id, currentCandle.close, currentCandle.time);
+            }
+          }}
+          className="text-[9px] font-bold uppercase text-bear hover:bg-bear/10 px-2 py-1 rounded transition-all border border-bear/20 hover:border-bear/50"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  );
+};
+
 export const BottomPanel: React.FC = () => {
   const { history, positions, balance, equity } = useTradeStore();
   const [activeTab, setActiveTab] = useState<'journal' | 'notes'>('journal');
 
   const FixedSizeList = (ReactWindow as any).FixedSizeList || (ReactWindow as any).default?.FixedSizeList;
 
-  const HistoryRow = ({ index, style }: { index: number, style: React.CSSProperties }) => {
-    const trade = history[index];
-    return (
-      <div style={style} className="flex items-center hover:bg-bg-secondary transition-colors group border-b border-border text-[11px]">
-        <div className="w-20 px-4 py-2 font-mono text-text-secondary group-hover:text-text-primary opacity-60 truncate">{trade.id}</div>
-        <div className="w-20 px-4 py-2">
-          <span className={`font-bold text-[10px] px-1.5 py-0.5 rounded bg-opacity-10 ${trade.type === 'BUY' ? 'text-bull bg-bull' : 'text-bear bg-bear'}`}>
-            {trade.type}
-          </span>
-        </div>
-        <div className="flex-1 px-4 py-2 font-mono font-medium">{trade.entryPrice.toFixed(5)}</div>
-        <div className="flex-1 px-4 py-2 font-mono font-medium">{trade.closePrice?.toFixed(5)}</div>
-        <div className={`w-32 px-4 py-2 font-mono font-bold ${trade.pnl >= 0 ? 'text-bull' : 'text-bear'}`}>
-          {trade.pnl >= 0 ? '+' : ''}{trade.pnl.toFixed(2)}
-        </div>
-        <div className="w-40 px-4 py-2 text-text-secondary font-medium opacity-70">
-          {trade.closeTime ? format(trade.closeTime, 'MMM dd, HH:mm:ss') : '-'}
-        </div>
-      </div>
-    );
-  };
 
-  const PositionRow = ({ index, style }: { index: number, style: React.CSSProperties }) => {
-    const pos = positions[index];
-    return (
-      <div style={style} className="flex items-center hover:bg-bg-secondary transition-colors group border-b border-border text-[11px]">
-        <div className="w-20 px-4 py-2 font-mono text-text-secondary group-hover:text-text-primary opacity-60 truncate">{pos.id}</div>
-        <div className="w-20 px-4 py-2">
-          <span className={`font-bold text-[10px] px-1.5 py-0.5 rounded bg-opacity-10 ${pos.type === 'BUY' ? 'text-bull bg-bull' : 'text-bear bg-bear'}`}>
-            {pos.type}
-          </span>
-        </div>
-        <div className="flex-1 px-4 py-2 font-mono font-medium">{pos.entryPrice.toFixed(5)}</div>
-        <div className="w-24 px-4 py-2 font-mono font-medium">{pos.size.toFixed(2)}</div>
-        <div className={`w-32 px-4 py-2 font-mono font-bold ${pos.pnl >= 0 ? 'text-bull' : 'text-bear'}`}>
-          {pos.pnl >= 0 ? '+' : ''}{pos.pnl.toFixed(2)}
-        </div>
-        <div className="flex-1 px-4 py-2 text-text-secondary font-medium opacity-70">
-          {format(pos.entryTime, 'MMM dd, HH:mm:ss')}
-        </div>
-        <div className="w-24 px-4 py-2 text-right">
-          <button 
-            onClick={() => {
-              const currentCandle = useReplayStore.getState().candles[useReplayStore.getState().currentIndex];
-              if (currentCandle) {
-                useTradeStore.getState().closePosition(pos.id, currentCandle.close, currentCandle.time);
-              }
-            }}
-            className="text-[9px] font-bold uppercase text-bear hover:bg-bear/10 px-2 py-1 rounded transition-all border border-bear/20 hover:border-bear/50"
-          >
-            Close
-          </button>
-        </div>
-      </div>
-    );
-  };
 
   return (
     <div className="w-full h-full bg-bg-secondary flex flex-col select-none border-t border-border">
@@ -129,6 +131,7 @@ export const BottomPanel: React.FC = () => {
                   width="100%"
                   className="scrollbar-thin"
                   style={{ height: '100%' }}
+                  itemData={{ history }}
                 >
                   {HistoryRow}
                 </FixedSizeList>
@@ -160,6 +163,7 @@ export const BottomPanel: React.FC = () => {
                   width="100%"
                   className="scrollbar-thin"
                   style={{ height: '100%' }}
+                  itemData={{ positions }}
                 >
                   {PositionRow}
                 </FixedSizeList>

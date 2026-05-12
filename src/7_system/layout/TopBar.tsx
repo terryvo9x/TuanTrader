@@ -11,10 +11,22 @@ import { TradeModal } from './TradeModal';
 import { useThemeStore } from '../store/themeStore';
 
 export const TopBar: React.FC = () => {
-  const { isPlaying, setIsPlaying, nextStep, setCandles, speed, setSpeed, tradeAmount, setTradeAmount, candles, currentIndex } = useReplayStore();
-  const { timeframe, setTimeframe, showEMA, setShowEMA, selectedDrawingId, drawings, setTradeModal } = useChartStore();
-  const { openPosition } = useTradeStore();
-  const { isDarkMode, toggleTheme } = useThemeStore();
+  const isPlaying = useReplayStore(state => state.isPlaying);
+  const setIsPlaying = useReplayStore(state => state.setIsPlaying);
+  const setCandles = useReplayStore(state => state.setCandles);
+  const tradeAmount = useReplayStore(state => state.tradeAmount);
+  
+  const timeframe = useChartStore(state => state.timeframe);
+  const setTimeframe = useChartStore(state => state.setTimeframe);
+  const showEMA = useChartStore(state => state.showEMA);
+  const selectedDrawingId = useChartStore(state => state.selectedDrawingId);
+  const drawings = useChartStore(state => state.drawings);
+  const setTradeModal = useChartStore(state => state.setTradeModal);
+  
+  const openPosition = useTradeStore(state => state.openPosition);
+  const isDarkMode = useThemeStore(state => state.isDarkMode);
+  const toggleTheme = useThemeStore(state => state.toggleTheme);
+  
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isIndicatorsOpen, setIsIndicatorsOpen] = useState(false);
   const [isQuickTradeOpen, setIsQuickTradeOpen] = useState(false);
@@ -26,22 +38,18 @@ export const TopBar: React.FC = () => {
     risk: 100
   });
 
-  const currentCandle = candles[currentIndex];
-
   useEffect(() => {
-    if (currentCandle) {
-      setQuickTradeData(prev => ({
-        ...prev,
-        entry: currentCandle.close,
-        risk: tradeAmount
-      }));
-    }
-  }, [currentCandle, tradeAmount]);
+    setQuickTradeData(prev => ({ ...prev, risk: tradeAmount }));
+  }, [tradeAmount]);
 
   const handleQuickTrade = (type: 'BUY' | 'SELL') => {
+    const state = useReplayStore.getState();
+    const currentCandle = state.candles[state.currentIndex];
+    if (!currentCandle) return;
+    
     openPosition({
       type,
-      entryPrice: quickTradeData.entry,
+      entryPrice: quickTradeData.entry || currentCandle.close,
       entryTime: currentCandle.time,
       size: quickTradeData.risk, // Risk amount in $
       sl: quickTradeData.sl || undefined,
@@ -112,6 +120,19 @@ export const TopBar: React.FC = () => {
         return;
       }
     }
+    
+    if (!isQuickTradeOpen) {
+      const state = useReplayStore.getState();
+      const currentCandle = state.candles[state.currentIndex];
+      if (currentCandle) {
+        setQuickTradeData(prev => ({
+          ...prev,
+          entry: currentCandle.close,
+          risk: tradeAmount
+        }));
+      }
+    }
+    
     setIsQuickTradeOpen(!isQuickTradeOpen);
   };
 

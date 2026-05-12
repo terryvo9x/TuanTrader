@@ -3,7 +3,11 @@ import { MousePointer2, TrendingUp, Square, Type, Hash, Layers, Search, ArrowUpC
 import { useChartStore, DrawingType } from '../store/chartStore';
 
 export const LeftToolbar: React.FC = () => {
-  const { showEMA, setShowEMA, activeTool, setActiveTool, clearDrawings } = useChartStore();
+  const showEMA = useChartStore(state => state.showEMA);
+  const setShowEMA = useChartStore(state => state.setShowEMA);
+  const activeTool = useChartStore(state => state.activeTool);
+  const setActiveTool = useChartStore(state => state.setActiveTool);
+  const clearDrawings = useChartStore(state => state.clearDrawings);
   
   const tools: { icon: any, label: string, type: DrawingType }[] = [
     { icon: MousePointer2, label: 'Cursor', type: 'cursor' },

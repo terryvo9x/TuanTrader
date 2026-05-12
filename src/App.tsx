@@ -12,9 +12,11 @@ import { useTradeStore } from './7_system/store/tradeStore';
 import { useThemeStore } from './7_system/store/themeStore';
 
 export default function App() {
-  const { isPlaying, nextStep, speed, candles, currentIndex } = useReplayStore();
-  const { timeframe } = useChartStore();
-  const { isDarkMode } = useThemeStore();
+  const isPlaying = useReplayStore(state => state.isPlaying);
+  const nextStep = useReplayStore(state => state.nextStep);
+  const speed = useReplayStore(state => state.speed);
+  const timeframe = useChartStore(state => state.timeframe);
+  const isDarkMode = useThemeStore(state => state.isDarkMode);
 
   useEffect(() => {
     if (isDarkMode) {
